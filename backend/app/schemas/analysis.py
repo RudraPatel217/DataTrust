@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ValidationRuleCreate(BaseModel):
@@ -25,6 +25,25 @@ class ValidationRuleCreate(BaseModel):
     severity: Literal["info", "warning", "error"] = "warning"
     config: dict[str, Any] = Field(default_factory=dict)
     is_enabled: bool = True
+
+    @field_validator("config")
+    @classmethod
+    def validate_rule_config(cls, v: dict[str, Any], info) -> dict[str, Any]:
+        rule_type = info.data.get("rule_type")
+        if rule_type == "cross_column":
+            op = v.get("operator", "lt")
+            if op not in {"lt", "lte", "eq", "neq", "if_present_then_required"}:
+                raise ValueError("Invalid cross_column operator")
+            if not v.get("left_column") or not v.get("right_column"):
+                raise ValueError("cross_column rules require left_column and right_column")
+        elif rule_type == "range":
+            if v.get("min") is None and v.get("max") is None:
+                raise ValueError("range rules require min and/or max")
+            if v.get("min") is not None and v.get("max") is not None and float(v["min"]) > float(v["max"]):
+                raise ValueError("range min cannot exceed max")
+        elif rule_type == "regex" and not v.get("pattern"):
+            raise ValueError("regex rules require a non-empty pattern")
+        return v
 
 
 class ValidationRuleUpdate(BaseModel):
@@ -64,6 +83,19 @@ class QualityAnalysisRequest(BaseModel):
     version_id: uuid.UUID | None = None
     weights: dict[str, float] | None = None
     run_async: bool = False
+
+    @field_validator("weights")
+    @classmethod
+    def validate_weights(cls, v: dict[str, float] | None) -> dict[str, float] | None:
+        if v is None:
+            return None
+        allowed = {"completeness", "validity", "uniqueness", "consistency", "accuracy"}
+        for key, val in v.items():
+            if key not in allowed:
+                raise ValueError(f"Unknown quality dimension: {key}")
+            if val < 0.0 or val > 1.0:
+                raise ValueError("Quality dimension weights must be between 0.0 and 1.0")
+        return v
 
 
 class AnomalyDetectionRequest(BaseModel):

@@ -4,7 +4,7 @@ import hmac
 import uuid
 
 from fastapi import Depends, Header, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -136,12 +136,14 @@ def get_owned_dataset(
     db: Session,
     user: User,
 ) -> Dataset:
-    """Fetch a non-deleted dataset strictly owned by the authenticated user."""
+    """Fetch a non-deleted, non-expired dataset strictly owned by the authenticated user."""
+    now = utc_now()
     dataset = db.scalar(
         select(Dataset).where(
             Dataset.id == dataset_id,
             Dataset.owner_id == user.id,
             Dataset.is_deleted.is_(False),
+            or_(Dataset.expires_at.is_(None), Dataset.expires_at > now),
         )
     )
     if dataset is None:

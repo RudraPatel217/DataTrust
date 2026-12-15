@@ -31,7 +31,23 @@ npm install --legacy-peer-deps
 npm run dev
 ```
 
-## 3. Production Deployment Checklist
+## 3. Deploying Frontend on Vercel + Backend on Container Host
+
+**Important architectural note:** Vercel hosts the **Next.js frontend** (`frontend/`) cleanly, while the **FastAPI + Pandas + Scikit-learn + PostgreSQL + persistent `STORAGE_ROOT` backend** (`backend/`) must run on a stateful container host (such as Render, Railway, Fly.io, or AWS ECS/EC2) because Vercel serverless functions have bundle-size limits, read-only ephemeral filesystems, and short execution timeouts.
+
+1. **Vercel (Frontend)**:
+   - Import `RudraPatel217/DataTrust` in Vercel and set **Root Directory** to `frontend`.
+   - Set Environment Variable: `NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api/v1` (or your Render/Railway backend URL + `/api/v1`).
+2. **Backend Host (Render / Railway / Fly.io / Docker VPS)**:
+   - Deploy `backend/Dockerfile` alongside Managed PostgreSQL 16 and a persistent disk mounted to `/var/lib/datatrust/storage`.
+   - Configure cross-origin session cookies if Vercel and the backend are on different domains (e.g. `*.vercel.app` and `*.onrender.com`):
+     - `ENVIRONMENT=production`
+     - `DEBUG=false`
+     - `COOKIE_SECURE=true`
+     - `COOKIE_SAMESITE=none` (required when frontend and backend use different top-level domains; use `lax` when sharing a custom apex domain like `app.yourdomain.com` and `api.yourdomain.com`)
+     - `CORS_ALLOWED_ORIGINS=https://your-app.vercel.app`
+
+## 4. Production Deployment Checklist
 
 1. **Environment Variables (`ENVIRONMENT=production`)**:
    - `DEBUG=false`

@@ -19,7 +19,39 @@ export default function ReportsAndExportPage() {
   const [versionId, setVersionId] = useState("");
   const [qualityReports, setQualityReports] = useState<QualityReport[]>([]);
   const [driftReports, setDriftReports] = useState<DriftReport[]>([]);
+  const [downloading, setDownloading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const handleDownload = async (url: string, fallbackName: string, key: string) => {
+    setError(null);
+    setDownloading(key);
+    try {
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) {
+        let msg = `Export failed (${res.status})`;
+        try {
+          const j = await res.json();
+          if (typeof j.detail === "string") msg = j.detail;
+        } catch {
+          // ignore
+        }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = fallbackName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Export download failed.");
+    } finally {
+      setDownloading(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -77,30 +109,66 @@ export default function ReportsAndExportPage() {
             }
           />
           <div className="flex flex-wrap gap-3">
-            <a href={api.getExportDatasetUrl(id, "csv", versionId)} download>
-              <Button variant="primary" size="sm">
-                <FileDown className="h-4 w-4" strokeWidth={1.5} />
-                Export dataset (CSV)
-              </Button>
-            </a>
-            <a href={api.getExportDatasetUrl(id, "xlsx", versionId)} download>
-              <Button variant="secondary" size="sm">
-                <FileDown className="h-4 w-4" strokeWidth={1.5} />
-                Export dataset (XLSX)
-              </Button>
-            </a>
-            <a href={api.getExportReportUrl(id, "xlsx", versionId)} download>
-              <Button variant="secondary" size="sm">
-                <FileDown className="h-4 w-4" strokeWidth={1.5} />
-                Export reports (XLSX)
-              </Button>
-            </a>
-            <a href={api.getExportReportUrl(id, "json", versionId)} download>
-              <Button variant="secondary" size="sm">
-                <FileDown className="h-4 w-4" strokeWidth={1.5} />
-                Export reports (JSON)
-              </Button>
-            </a>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={downloading === "csv"}
+              onClick={() =>
+                handleDownload(
+                  api.getExportDatasetUrl(id, "csv", versionId),
+                  `datatrust_${id}.csv`,
+                  "csv"
+                )
+              }
+            >
+              <FileDown className="h-4 w-4" strokeWidth={1.5} />
+              Export dataset (CSV)
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={downloading === "xlsx"}
+              onClick={() =>
+                handleDownload(
+                  api.getExportDatasetUrl(id, "xlsx", versionId),
+                  `datatrust_${id}.xlsx`,
+                  "xlsx"
+                )
+              }
+            >
+              <FileDown className="h-4 w-4" strokeWidth={1.5} />
+              Export dataset (XLSX)
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={downloading === "rep-xlsx"}
+              onClick={() =>
+                handleDownload(
+                  api.getExportReportUrl(id, "xlsx", versionId),
+                  `datatrust_report_${id}.xlsx`,
+                  "rep-xlsx"
+                )
+              }
+            >
+              <FileDown className="h-4 w-4" strokeWidth={1.5} />
+              Export reports (XLSX)
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={downloading === "rep-json"}
+              onClick={() =>
+                handleDownload(
+                  api.getExportReportUrl(id, "json", versionId),
+                  `datatrust_report_${id}.json`,
+                  "rep-json"
+                )
+              }
+            >
+              <FileDown className="h-4 w-4" strokeWidth={1.5} />
+              Export reports (JSON)
+            </Button>
           </div>
         </Card>
 

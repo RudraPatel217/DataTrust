@@ -123,79 +123,84 @@ async def upload_dataset(
             tmp_file_path.unlink(missing_ok=True)
 
     now = utc_now()
-    dataset = Dataset(
-        id=dataset_id,
-        owner_id=user.id,
-        name=dataset_name,
-        description=description.strip() if description else None,
-        original_filename=display_filename,
-        file_format=file_format,
-        status="ready",
-        retention_days=eff_retention,
-        expires_at=now + timedelta(days=eff_retention),
-    )
-    version = DatasetVersion(
-        id=version_id,
-        dataset_id=dataset_id,
-        version_number=1,
-        source_type="raw_upload",
-        storage_key=storage_key,
-        file_sha256=file_sha256,
-        file_size_bytes=file_size,
-        row_count=parsed_meta["row_count"],
-        column_count=parsed_meta["column_count"],
-        columns_schema=parsed_meta["columns_schema"],
-        created_by_user_id=user.id,
-    )
-    db.add(dataset)
-    db.flush()
-    db.add(version)
-    db.flush()
+    try:
+        dataset = Dataset(
+            id=dataset_id,
+            owner_id=user.id,
+            name=dataset_name,
+            description=description.strip() if description else None,
+            original_filename=display_filename,
+            file_format=file_format,
+            status="ready",
+            retention_days=eff_retention,
+            expires_at=now + timedelta(days=eff_retention),
+        )
+        version = DatasetVersion(
+            id=version_id,
+            dataset_id=dataset_id,
+            version_number=1,
+            source_type="raw_upload",
+            storage_key=storage_key,
+            file_sha256=file_sha256,
+            file_size_bytes=file_size,
+            row_count=parsed_meta["row_count"],
+            column_count=parsed_meta["column_count"],
+            columns_schema=parsed_meta["columns_schema"],
+            created_by_user_id=user.id,
+        )
+        db.add(dataset)
+        db.flush()
+        db.add(version)
+        db.flush()
 
-    # Automatically compute initial profiling report so upload yields immediate insight
-    stored_path = storage.resolve_safe_path(storage_key)
-    df = load_dataframe(stored_path, file_format, settings)
-    profile_data = profile_dataframe(df, parsed_meta["columns_schema"])
-    job = AnalysisJob(
-        owner_id=user.id,
-        dataset_id=dataset.id,
-        dataset_version_id=version.id,
-        job_type="profiling",
-        status="completed",
-        config={},
-        started_at=now,
-        completed_at=utc_now(),
-    )
-    db.add(job)
-    db.flush()
+        # Automatically compute initial profiling report so upload yields immediate insight
+        stored_path = storage.resolve_safe_path(storage_key)
+        df = load_dataframe(stored_path, file_format, settings)
+        profile_data = profile_dataframe(df, parsed_meta["columns_schema"])
+        job = AnalysisJob(
+            owner_id=user.id,
+            dataset_id=dataset.id,
+            dataset_version_id=version.id,
+            job_type="profiling",
+            status="completed",
+            config={},
+            started_at=now,
+            completed_at=utc_now(),
+        )
+        db.add(job)
+        db.flush()
 
-    report = DataQualityReport(
-        owner_id=user.id,
-        dataset_id=dataset.id,
-        dataset_version_id=version.id,
-        job_id=job.id,
-        report_type="profiling",
-        analysis_version=ANALYSIS_VERSION,
-        summary=profile_data["summary"],
-        details=profile_data["details"],
-    )
-    db.add(report)
+        report = DataQualityReport(
+            owner_id=user.id,
+            dataset_id=dataset.id,
+            dataset_version_id=version.id,
+            job_id=job.id,
+            report_type="profiling",
+            analysis_version=ANALYSIS_VERSION,
+            summary=profile_data["summary"],
+            details=profile_data["details"],
+        )
+        db.add(report)
 
-    record_audit(
-        db,
-        action="dataset.uploaded",
-        user_id=user.id,
-        resource_type="dataset",
-        resource_id=str(dataset.id),
-        ip_address=get_client_ip(request),
-        details={
-            "file_format": file_format,
-            "row_count": version.row_count,
-            "column_count": version.column_count,
-            "file_size_bytes": file_size,
-        },
-    )
-    db.commit()
+        record_audit(
+            db,
+            action="dataset.uploaded",
+            user_id=user.id,
+            resource_type="dataset",
+            resource_id=str(dataset.id),
+            ip_address=get_client_ip(request),
+            details={
+                "file_format": file_format,
+                "row_count": version.row_count,
+                "column_count": version.column_count,
+                "file_size_bytes": file_size,
+            },
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        storage.delete_dataset_tree(user.id, dataset_id)
+        raise
     db.refresh(dataset)
     db.refresh(version)
 

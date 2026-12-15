@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import (
     get_client_ip,
     get_current_user,
+    get_owned_dataset,
     get_owned_version,
     rate_limit_api,
     require_csrf,
@@ -131,10 +132,11 @@ def review_suggestion(
     db: Session = Depends(get_db),
 ) -> CleaningSuggestionResponse:
     user, _ = auth
+    dataset = get_owned_dataset(dataset_id, db, user)
     sug = db.scalar(
         select(CleaningSuggestion).where(
             CleaningSuggestion.id == suggestion_id,
-            CleaningSuggestion.dataset_id == dataset_id,
+            CleaningSuggestion.dataset_id == dataset.id,
             CleaningSuggestion.owner_id == user.id,
         )
     )
