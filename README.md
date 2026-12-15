@@ -2,6 +2,10 @@
 
 Production-minded full-stack platform for profiling structured datasets (CSV & XLSX), configuring rule-based validation, detecting exact/normalized/fuzzy duplicates, scoring quality dimensions, training Scikit-learn Isolation Forest anomaly detectors, monitoring statistical data drift, reviewing human-approved cleaning changes, and exporting formula-injection-safe reports.
 
+## Demo Video
+
+- [DataTrust Demo — Verify Dataset Quality, Anomalies & Statistical Drift Before Models or Reports](https://www.youtube.com/watch?v=oBT_YlbxJWo)
+
 ## Tech Stack
 
 - **Frontend**: Next.js 15 (App Router, TypeScript), Tailwind CSS, Lucide icons, Vitest + React Testing Library
