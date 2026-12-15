@@ -1,0 +1,70 @@
+name: DataTrust CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: datatrust_test
+          POSTGRES_USER: datatrust
+          POSTGRES_PASSWORD: datatrust_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+      - name: Ruff lint
+        working-directory: backend
+        run: ruff check app tests
+      - name: Bandit security scan
+        working-directory: backend
+        run: bandit -r app -c pyproject.toml
+      - name: Run Alembic migrations & Pytest suite
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://datatrust:datatrust_test_password@localhost:5432/datatrust_test
+          SECRET_KEY: ci-test-secret-key-at-least-32-chars-long
+        run: |
+          alembic upgrade head
+          pytest -v --cov=app
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install --legacy-peer-deps
+      - name: TypeScript typecheck
+        working-directory: frontend
+        run: npm run typecheck
+      - name: ESLint
+        working-directory: frontend
+        run: npm run lint
+      - name: Vitest component tests
+        working-directory: frontend
+        run: npm run test
+      - name: Production build
+        working-directory: frontend
+        run: npm run build
