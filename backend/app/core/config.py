@@ -75,7 +75,12 @@ class Settings(BaseSettings):
         if self.ENVIRONMENT == "production":
             if self.DEBUG:
                 raise ValueError("DEBUG must be false in production")
-            if len(self.SECRET_KEY) < 32 or "CHANGE_ME" in self.SECRET_KEY or "dev-only" in self.SECRET_KEY:
+            if (
+                len(self.SECRET_KEY) < 32
+                or "CHANGE_ME" in self.SECRET_KEY
+                or "dev-only" in self.SECRET_KEY
+                or "replace-in-production" in self.SECRET_KEY
+            ):
                 raise ValueError("A strong SECRET_KEY (>=32 chars) is required in production")
             if not self.COOKIE_SECURE:
                 raise ValueError("COOKIE_SECURE must be true in production")

@@ -19,11 +19,18 @@ frontend/next-env.d.ts
 
 # Environment & Secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
 
-# Runtime storage & local test DBs
+# Runtime storage, backups & local test DBs
 storage/
 *.db
+*.sqlite
 *.sqlite3
+*.dump
+*.dump.gpg
 logs/
